@@ -39,7 +39,7 @@ The evaluation command is introduced in a later increment.
 
 - [x] Increment 0 - Project skeleton
 - [x] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
-- [ ] Increment 2 - Survey and Question Zod schemas
+- [x] Increment 2 - Survey and Question Zod schemas
 - [ ] Increment 3 - Question Coach as a standalone agent
 - [ ] Increment 4 - Survey Designer with structured output and coach-as-tool
 - [ ] Increment 5 - Library Agent via MCP Filesystem Server
@@ -78,3 +78,17 @@ npm run check
 ```
 
 Expected result: the REPL starts with the Triage agent, `/help` lists commands, `/exit` quits cleanly, and the single-shot prompt prints one response plus a trace URL when tracing is enabled.
+
+### Increment 2 - Survey and Question Zod schemas
+
+Added the survey data model with Zod schemas for question types, questions, sections, and complete surveys. Added a tracked example fixture at `surveys/.example.survey.json` while keeping the rest of the `surveys` directory ignored.
+
+Try it:
+
+```bash
+npx tsx --eval "import fs from 'node:fs'; import { Survey } from './src/schemas/survey.ts'; const data = JSON.parse(fs.readFileSync('surveys/.example.survey.json', 'utf8')); console.log(Survey.parse(data).title);"
+npm run dev -- --prompt "Give me three tips for writing a survey about remote work"
+npm run check
+```
+
+Expected result: the one-off schema parse prints `Remote Work Satisfaction Survey`. The running app still behaves like Increment 1 because no agents use the schema yet.

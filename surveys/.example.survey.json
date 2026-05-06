@@ -1,0 +1,49 @@
+{
+	"id": "remote-work-satisfaction-example",
+	"title": "Remote Work Satisfaction Survey",
+	"description": "A short example survey for demonstrating the survey schema shape.",
+	"topic": "Remote work satisfaction",
+	"estimatedDurationMinutes": 4,
+	"sections": [
+		{
+			"title": "Current Experience",
+			"questions": [
+				{
+					"id": "q1",
+					"text": "How satisfied are you with your current remote work setup?",
+					"type": "likert_5",
+					"required": true,
+					"rationale": "A Likert scale captures overall satisfaction in a compact, comparable format."
+				},
+				{
+					"id": "q2",
+					"text": "Which aspects of remote work are most important to you?",
+					"type": "multiple_choice",
+					"required": true,
+					"options": [
+						"Flexible schedule",
+						"Quiet workspace",
+						"Collaboration tools",
+						"Manager support",
+						"Work-life balance"
+					],
+					"rationale": "Multiple choice options help identify the most influential factors behind satisfaction."
+				}
+			]
+		},
+		{
+			"title": "Improvement Opportunities",
+			"questions": [
+				{
+					"id": "q3",
+					"text": "What one change would most improve your remote work experience?",
+					"type": "open_text",
+					"required": false,
+					"rationale": "Open text allows respondents to surface needs that fixed options may miss."
+				}
+			]
+		}
+	],
+	"createdAt": "2026-05-06T10:00:00.000Z",
+	"version": 1
+}
