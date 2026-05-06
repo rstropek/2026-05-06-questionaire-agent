@@ -1,0 +1,64 @@
+# Multi-Agent Survey Builder
+
+Workshop demo for building a TypeScript console app with the OpenAI Agents SDK.
+
+## Prerequisites
+
+- Node.js 20+
+- An OpenAI API key
+
+## Install
+
+```bash
+npm install
+```
+
+## Run Modes
+
+Interactive REPL:
+
+```bash
+npm run dev
+```
+
+Non-interactive single-shot prompt:
+
+```bash
+npm run dev -- --prompt "Hello, what can you do?"
+```
+
+Scenario evaluation:
+
+```bash
+npm run eval
+```
+
+The evaluation command is introduced in a later increment.
+
+## Increment Plan
+
+- [x] Increment 0 - Project skeleton
+- [ ] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
+- [ ] Increment 2 - Survey and Question Zod schemas
+- [ ] Increment 3 - Question Coach as a standalone agent
+- [ ] Increment 4 - Survey Designer with structured output and coach-as-tool
+- [ ] Increment 5 - Library Agent via MCP Filesystem Server
+- [ ] Increment 6 - Review Agent and Triage Agent with handoffs
+- [ ] Increment 7 - LLM-as-a-judge scenario evaluation
+- [ ] Increment 8 - Optional Memory MCP server on Triage
+
+## Logbook
+
+### Increment 0 - Project skeleton
+
+Added the base TypeScript project, Biome formatting and linting, strict TypeScript configuration, environment example, and a minimal console entry point.
+
+Try it:
+
+```bash
+npm install
+npm run dev
+npm run check
+```
+
+Expected result: `npm run dev` prints the "Survey Builder Multi-Agent Demo" banner and exits cleanly. `npm run check` formats, type-checks, and lints the project.
