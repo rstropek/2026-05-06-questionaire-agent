@@ -5,7 +5,7 @@ import chalk from "chalk";
 
 import { processTurn } from "../core/processTurn.js";
 import { createEmptyState } from "../core/state.js";
-import { printAssistant, printTraceUrl } from "./render.js";
+import { printTraceUrl, renderTurnOutput } from "./render.js";
 import { withSpinner } from "./spinner.js";
 
 export async function runRepl<TOutput extends AgentOutputType>(
@@ -43,7 +43,7 @@ export async function runRepl<TOutput extends AgentOutputType>(
 			const result = await withSpinner("Thinking", () =>
 				processTurn(state, agent, message),
 			);
-			printAssistant(result.reply, state.activeAgentName);
+			renderTurnOutput(result.reply, result.finalOutput, state.activeAgentName);
 			printTraceUrl(result.traceUrl);
 		}
 	} catch (error) {

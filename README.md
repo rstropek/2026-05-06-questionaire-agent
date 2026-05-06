@@ -20,6 +20,7 @@ Interactive REPL:
 ```bash
 npm run dev
 npm run dev -- --agent coach
+npm run dev -- --agent designer
 ```
 
 Non-interactive single-shot prompt:
@@ -27,6 +28,7 @@ Non-interactive single-shot prompt:
 ```bash
 npm run dev -- --prompt "Hello, what can you do?"
 npm run dev -- --agent coach --prompt "How should I phrase a question about employee satisfaction?"
+npm run dev -- --agent designer --prompt "Design a survey on remote work satisfaction"
 ```
 
 Scenario evaluation:
@@ -43,7 +45,7 @@ The evaluation command is introduced in a later increment.
 - [x] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
 - [x] Increment 2 - Survey and Question Zod schemas
 - [x] Increment 3 - Question Coach as a standalone agent
-- [ ] Increment 4 - Survey Designer with structured output and coach-as-tool
+- [x] Increment 4 - Survey Designer with structured output and coach-as-tool
 - [ ] Increment 5 - Library Agent via MCP Filesystem Server
 - [ ] Increment 6 - Review Agent and Triage Agent with handoffs
 - [ ] Increment 7 - LLM-as-a-judge scenario evaluation
@@ -108,4 +110,18 @@ npm run dev -- --agent unknown --prompt "test"
 npm run check
 ```
 
-Expected result: the Coach gives concrete guidance about question wording, bias, and suitable question types. The unknown-agent command fails clearly and lists `triage, coach`.
+Expected result: the Coach gives concrete guidance about question wording, bias, and suitable question types. The unknown-agent command fails clearly and lists the known agents.
+
+### Increment 4 - Survey Designer with structured output and coach-as-tool
+
+Added the Survey Designer specialist with Zod structured output, the Question Coach exposed as an agent-as-tool, lifecycle progress logging, and table rendering for complete surveys. Added `--agent designer` for direct access during demos.
+
+Try it:
+
+```bash
+npm run dev -- --agent designer --prompt "Design a survey on remote work satisfaction"
+npm run dev -- --agent designer
+npm run check
+```
+
+Expected result: the Designer produces a structured survey rendered as a summary box and question table. Progress lines appear on stderr while the Designer calls the Coach tool, and the trace URL shows the nested agent-as-tool call.

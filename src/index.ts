@@ -1,3 +1,4 @@
+import type { Agent, AgentOutputType, UnknownContext } from "@openai/agents";
 import boxen from "boxen";
 import chalk from "chalk";
 
@@ -6,7 +7,7 @@ const banner = boxen(chalk.bold.cyan("Survey Builder Multi-Agent Demo"), {
 	padding: 1,
 });
 
-const KNOWN_AGENTS = ["triage", "coach"] as const;
+const KNOWN_AGENTS = ["triage", "coach", "designer"] as const;
 
 type KnownAgentName = (typeof KNOWN_AGENTS)[number];
 
@@ -67,48 +68,90 @@ function parseCliOptions(args: string[]): CliOptions {
 	};
 }
 
-async function makeAgent(agentName: KnownAgentName) {
-	switch (agentName) {
+async function runOneShot<TOutput extends AgentOutputType>(
+	makeAgent: () => Agent<UnknownContext, TOutput>,
+	prompt: string,
+): Promise<void> {
+	const [
+		{ processTurn },
+		{ createEmptyState },
+		{ printTraceUrl, renderTurnOutput },
+	] = await Promise.all([
+		import("./core/processTurn.js"),
+		import("./core/state.js"),
+		import("./ui/render.js"),
+	]);
+	const agent = makeAgent();
+	const state = createEmptyState(agent.name);
+	const result = await processTurn(state, agent, prompt);
+
+	renderTurnOutput(result.reply, result.finalOutput, state.activeAgentName);
+	printTraceUrl(result.traceUrl);
+}
+
+async function runSelectedOneShot(options: CliOptions): Promise<void> {
+	const prompt = options.prompt ?? "";
+
+	switch (options.agentName) {
 		case "triage": {
 			const { createTriageAgent } = await import("./agents/triage.js");
-			return createTriageAgent();
+			await runOneShot(createTriageAgent, prompt);
+			return;
 		}
 		case "coach": {
 			const { createQuestionCoach } = await import("./agents/questionCoach.js");
-			return createQuestionCoach();
+			await runOneShot(createQuestionCoach, prompt);
+			return;
+		}
+		case "designer": {
+			const { createQuestionCoach } = await import("./agents/questionCoach.js");
+			const { createSurveyDesigner } = await import(
+				"./agents/surveyDesigner.js"
+			);
+			await runOneShot(
+				() => createSurveyDesigner(createQuestionCoach()),
+				prompt,
+			);
+			return;
 		}
 	}
 }
 
-async function runOneShot(options: CliOptions): Promise<void> {
-	const [{ processTurn }, { createEmptyState }, { printTraceUrl }, agent] =
-		await Promise.all([
-			import("./core/processTurn.js"),
-			import("./core/state.js"),
-			import("./ui/render.js"),
-			makeAgent(options.agentName),
-		]);
-	const state = createEmptyState(agent.name);
-	const result = await processTurn(state, agent, options.prompt ?? "");
+async function runSelectedRepl(agentName: KnownAgentName): Promise<void> {
+	const { runRepl } = await import("./ui/repl.js");
 
-	console.log(result.reply);
-	printTraceUrl(result.traceUrl);
+	switch (agentName) {
+		case "triage": {
+			const { createTriageAgent } = await import("./agents/triage.js");
+			await runRepl(createTriageAgent);
+			return;
+		}
+		case "coach": {
+			const { createQuestionCoach } = await import("./agents/questionCoach.js");
+			await runRepl(createQuestionCoach);
+			return;
+		}
+		case "designer": {
+			const { createQuestionCoach } = await import("./agents/questionCoach.js");
+			const { createSurveyDesigner } = await import(
+				"./agents/surveyDesigner.js"
+			);
+			await runRepl(() => createSurveyDesigner(createQuestionCoach()));
+			return;
+		}
+	}
 }
 
 async function main(): Promise<void> {
 	const options = parseCliOptions(process.argv.slice(2));
 
 	if (options.prompt) {
-		await runOneShot(options);
+		await runSelectedOneShot(options);
 		return;
 	}
 
 	console.log(banner);
-	const [{ runRepl }, agent] = await Promise.all([
-		import("./ui/repl.js"),
-		makeAgent(options.agentName),
-	]);
-	await runRepl(() => agent);
+	await runSelectedRepl(options.agentName);
 }
 
 try {
