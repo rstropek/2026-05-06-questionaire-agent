@@ -1,4 +1,9 @@
-import type { Agent, AgentOutputType, UnknownContext } from "@openai/agents";
+import type {
+	Agent,
+	AgentOutputType,
+	MCPServerStdio,
+	UnknownContext,
+} from "@openai/agents";
 import boxen from "boxen";
 import chalk from "chalk";
 
@@ -7,13 +12,27 @@ const banner = boxen(chalk.bold.cyan("Survey Builder Multi-Agent Demo"), {
 	padding: 1,
 });
 
-const KNOWN_AGENTS = ["triage", "coach", "designer"] as const;
+const KNOWN_AGENTS = ["triage", "coach", "designer", "library"] as const;
 
 type KnownAgentName = (typeof KNOWN_AGENTS)[number];
 
 type CliOptions = {
 	agentName: KnownAgentName;
 	prompt?: string;
+};
+
+type RuntimeResources = {
+	surveyFilesystemServer?: MCPServerStdio;
+};
+
+const AGENT_RESOURCE_REQUIREMENTS: Record<
+	KnownAgentName,
+	{ filesystemMcp: boolean }
+> = {
+	triage: { filesystemMcp: false },
+	coach: { filesystemMcp: false },
+	designer: { filesystemMcp: false },
+	library: { filesystemMcp: true },
 };
 
 function parseStringOption(args: string[], name: string): string | undefined {
@@ -92,54 +111,126 @@ async function runOneShot<TOutput extends AgentOutputType>(
 async function runSelectedOneShot(options: CliOptions): Promise<void> {
 	const prompt = options.prompt ?? "";
 
-	switch (options.agentName) {
-		case "triage": {
-			const { createTriageAgent } = await import("./agents/triage.js");
-			await runOneShot(createTriageAgent, prompt);
-			return;
+	await withRuntimeResources(options.agentName, async (resources) => {
+		switch (options.agentName) {
+			case "triage": {
+				const { createTriageAgent } = await import("./agents/triage.js");
+				await runOneShot(createTriageAgent, prompt);
+				return;
+			}
+			case "coach": {
+				const { createQuestionCoach } = await import(
+					"./agents/questionCoach.js"
+				);
+				await runOneShot(createQuestionCoach, prompt);
+				return;
+			}
+			case "designer": {
+				const { createQuestionCoach } = await import(
+					"./agents/questionCoach.js"
+				);
+				const { createSurveyDesigner } = await import(
+					"./agents/surveyDesigner.js"
+				);
+				await runOneShot(
+					() => createSurveyDesigner(createQuestionCoach()),
+					prompt,
+				);
+				return;
+			}
+			case "library": {
+				const { createLibraryAgent } = await import("./agents/libraryAgent.js");
+				await runOneShot(
+					() => createLibraryAgent(getSurveyFilesystemServer(resources)),
+					prompt,
+				);
+				return;
+			}
 		}
-		case "coach": {
-			const { createQuestionCoach } = await import("./agents/questionCoach.js");
-			await runOneShot(createQuestionCoach, prompt);
-			return;
-		}
-		case "designer": {
-			const { createQuestionCoach } = await import("./agents/questionCoach.js");
-			const { createSurveyDesigner } = await import(
-				"./agents/surveyDesigner.js"
-			);
-			await runOneShot(
-				() => createSurveyDesigner(createQuestionCoach()),
-				prompt,
-			);
-			return;
-		}
-	}
+	});
 }
 
 async function runSelectedRepl(agentName: KnownAgentName): Promise<void> {
 	const { runRepl } = await import("./ui/repl.js");
 
-	switch (agentName) {
-		case "triage": {
-			const { createTriageAgent } = await import("./agents/triage.js");
-			await runRepl(createTriageAgent);
-			return;
+	await withRuntimeResources(agentName, async (resources) => {
+		switch (agentName) {
+			case "triage": {
+				const { createTriageAgent } = await import("./agents/triage.js");
+				await runRepl(createTriageAgent);
+				return;
+			}
+			case "coach": {
+				const { createQuestionCoach } = await import(
+					"./agents/questionCoach.js"
+				);
+				await runRepl(createQuestionCoach);
+				return;
+			}
+			case "designer": {
+				const { createQuestionCoach } = await import(
+					"./agents/questionCoach.js"
+				);
+				const { createSurveyDesigner } = await import(
+					"./agents/surveyDesigner.js"
+				);
+				await runRepl(() => createSurveyDesigner(createQuestionCoach()));
+				return;
+			}
+			case "library": {
+				const { createLibraryAgent } = await import("./agents/libraryAgent.js");
+				await runRepl(() =>
+					createLibraryAgent(getSurveyFilesystemServer(resources)),
+				);
+				return;
+			}
 		}
-		case "coach": {
-			const { createQuestionCoach } = await import("./agents/questionCoach.js");
-			await runRepl(createQuestionCoach);
-			return;
-		}
-		case "designer": {
-			const { createQuestionCoach } = await import("./agents/questionCoach.js");
-			const { createSurveyDesigner } = await import(
-				"./agents/surveyDesigner.js"
-			);
-			await runRepl(() => createSurveyDesigner(createQuestionCoach()));
-			return;
-		}
+	});
+}
+
+async function createRuntimeResources(
+	agentName: KnownAgentName,
+): Promise<RuntimeResources> {
+	const requirements = AGENT_RESOURCE_REQUIREMENTS[agentName];
+
+	if (!requirements.filesystemMcp) {
+		return {};
 	}
+
+	const { createSurveyFilesystemServer } = await import("./mcp/filesystem.js");
+	const surveyFilesystemServer = createSurveyFilesystemServer();
+	await surveyFilesystemServer.connect();
+
+	return { surveyFilesystemServer };
+}
+
+async function closeRuntimeResources(
+	resources: RuntimeResources,
+): Promise<void> {
+	await resources.surveyFilesystemServer?.close();
+}
+
+async function withRuntimeResources<T>(
+	agentName: KnownAgentName,
+	fn: (resources: RuntimeResources) => Promise<T>,
+): Promise<T> {
+	const resources = await createRuntimeResources(agentName);
+
+	try {
+		return await fn(resources);
+	} finally {
+		await closeRuntimeResources(resources);
+	}
+}
+
+function getSurveyFilesystemServer(
+	resources: RuntimeResources,
+): MCPServerStdio {
+	if (!resources.surveyFilesystemServer) {
+		throw new Error("Survey filesystem MCP server is not connected.");
+	}
+
+	return resources.surveyFilesystemServer;
 }
 
 async function main(): Promise<void> {

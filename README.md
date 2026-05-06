@@ -21,6 +21,7 @@ Interactive REPL:
 npm run dev
 npm run dev -- --agent coach
 npm run dev -- --agent designer
+npm run dev -- --agent library
 ```
 
 Non-interactive single-shot prompt:
@@ -29,6 +30,7 @@ Non-interactive single-shot prompt:
 npm run dev -- --prompt "Hello, what can you do?"
 npm run dev -- --agent coach --prompt "How should I phrase a question about employee satisfaction?"
 npm run dev -- --agent designer --prompt "Design a survey on remote work satisfaction"
+npm run dev -- --agent library --prompt "List all surveys"
 ```
 
 Scenario evaluation:
@@ -46,7 +48,7 @@ The evaluation command is introduced in a later increment.
 - [x] Increment 2 - Survey and Question Zod schemas
 - [x] Increment 3 - Question Coach as a standalone agent
 - [x] Increment 4 - Survey Designer with structured output and coach-as-tool
-- [ ] Increment 5 - Library Agent via MCP Filesystem Server
+- [x] Increment 5 - Library Agent via MCP Filesystem Server
 - [ ] Increment 6 - Review Agent and Triage Agent with handoffs
 - [ ] Increment 7 - LLM-as-a-judge scenario evaluation
 - [ ] Increment 8 - Optional Memory MCP server on Triage
@@ -125,3 +127,17 @@ npm run check
 ```
 
 Expected result: the Designer produces a structured survey rendered as a summary box and question table. Progress lines appear on stderr while the Designer calls the Coach tool, and the trace URL shows the nested agent-as-tool call.
+
+### Increment 5 - Library Agent via MCP Filesystem Server
+
+Added a filesystem MCP server rooted at `SURVEY_DIR`, a Library Agent that uses MCP tools to list, read, and write survey files, and CLI resource management that connects the MCP server before Library runs and closes it afterward.
+
+Try it:
+
+```bash
+npm run dev -- --agent library --prompt "List all surveys"
+npm run dev -- --agent library
+npm run check
+```
+
+Expected result: the Library Agent reports the current survey library contents, using MCP filesystem tool calls visible in the trace. In interactive mode, paste a survey JSON and ask the agent to save it using the `<slug>.survey.json` convention.
