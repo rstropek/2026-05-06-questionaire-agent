@@ -12,7 +12,13 @@ const banner = boxen(chalk.bold.cyan("Survey Builder Multi-Agent Demo"), {
 	padding: 1,
 });
 
-const KNOWN_AGENTS = ["triage", "coach", "designer", "library"] as const;
+const KNOWN_AGENTS = [
+	"triage",
+	"coach",
+	"designer",
+	"review",
+	"library",
+] as const;
 
 type KnownAgentName = (typeof KNOWN_AGENTS)[number];
 
@@ -29,9 +35,10 @@ const AGENT_RESOURCE_REQUIREMENTS: Record<
 	KnownAgentName,
 	{ filesystemMcp: boolean }
 > = {
-	triage: { filesystemMcp: false },
+	triage: { filesystemMcp: true },
 	coach: { filesystemMcp: false },
 	designer: { filesystemMcp: false },
+	review: { filesystemMcp: false },
 	library: { filesystemMcp: true },
 };
 
@@ -88,7 +95,9 @@ function parseCliOptions(args: string[]): CliOptions {
 }
 
 async function runOneShot<TOutput extends AgentOutputType>(
-	makeAgent: () => Agent<UnknownContext, TOutput>,
+	makeAgent: () =>
+		| Agent<UnknownContext, TOutput>
+		| Promise<Agent<UnknownContext, TOutput>>,
 	prompt: string,
 ): Promise<void> {
 	const [
@@ -100,8 +109,8 @@ async function runOneShot<TOutput extends AgentOutputType>(
 		import("./core/state.js"),
 		import("./ui/render.js"),
 	]);
-	const agent = makeAgent();
-	const state = createEmptyState(agent.name);
+	const agent = await makeAgent();
+	const state = createEmptyState<TOutput>(agent.name);
 	const result = await processTurn(state, agent, prompt);
 
 	renderTurnOutput(result.reply, result.finalOutput, state.activeAgentName);
@@ -114,8 +123,10 @@ async function runSelectedOneShot(options: CliOptions): Promise<void> {
 	await withRuntimeResources(options.agentName, async (resources) => {
 		switch (options.agentName) {
 			case "triage": {
-				const { createTriageAgent } = await import("./agents/triage.js");
-				await runOneShot(createTriageAgent, prompt);
+				await runOneShot(
+					() => createTriageAgentGraph(getSurveyFilesystemServer(resources)),
+					prompt,
+				);
 				return;
 			}
 			case "coach": {
@@ -138,6 +149,11 @@ async function runSelectedOneShot(options: CliOptions): Promise<void> {
 				);
 				return;
 			}
+			case "review": {
+				const { createReviewAgent } = await import("./agents/reviewAgent.js");
+				await runOneShot(createReviewAgent, prompt);
+				return;
+			}
 			case "library": {
 				const { createLibraryAgent } = await import("./agents/libraryAgent.js");
 				await runOneShot(
@@ -156,8 +172,10 @@ async function runSelectedRepl(agentName: KnownAgentName): Promise<void> {
 	await withRuntimeResources(agentName, async (resources) => {
 		switch (agentName) {
 			case "triage": {
-				const { createTriageAgent } = await import("./agents/triage.js");
-				await runRepl(createTriageAgent);
+				const agent = await createTriageAgentGraph(
+					getSurveyFilesystemServer(resources),
+				);
+				await runRepl(() => agent);
 				return;
 			}
 			case "coach": {
@@ -175,6 +193,11 @@ async function runSelectedRepl(agentName: KnownAgentName): Promise<void> {
 					"./agents/surveyDesigner.js"
 				);
 				await runRepl(() => createSurveyDesigner(createQuestionCoach()));
+				return;
+			}
+			case "review": {
+				const { createReviewAgent } = await import("./agents/reviewAgent.js");
+				await runRepl(createReviewAgent);
 				return;
 			}
 			case "library": {
@@ -231,6 +254,28 @@ function getSurveyFilesystemServer(
 	}
 
 	return resources.surveyFilesystemServer;
+}
+
+async function createTriageAgentGraph(fsServer: MCPServerStdio) {
+	const [
+		{ createQuestionCoach },
+		{ createSurveyDesigner },
+		{ createReviewAgent },
+		{ createLibraryAgent },
+		{ createTriageAgent },
+	] = await Promise.all([
+		import("./agents/questionCoach.js"),
+		import("./agents/surveyDesigner.js"),
+		import("./agents/reviewAgent.js"),
+		import("./agents/libraryAgent.js"),
+		import("./agents/triage.js"),
+	]);
+	const coach = createQuestionCoach();
+	const library = createLibraryAgent(fsServer);
+	const designer = createSurveyDesigner(coach, library);
+	const review = createReviewAgent();
+
+	return createTriageAgent(coach, designer, review, library);
 }
 
 async function main(): Promise<void> {

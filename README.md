@@ -21,6 +21,7 @@ Interactive REPL:
 npm run dev
 npm run dev -- --agent coach
 npm run dev -- --agent designer
+npm run dev -- --agent review
 npm run dev -- --agent library
 ```
 
@@ -30,6 +31,7 @@ Non-interactive single-shot prompt:
 npm run dev -- --prompt "Hello, what can you do?"
 npm run dev -- --agent coach --prompt "How should I phrase a question about employee satisfaction?"
 npm run dev -- --agent designer --prompt "Design a survey on remote work satisfaction"
+npm run dev -- --agent review --prompt "Review this survey: { \"title\": \"Customer Feedback\", \"questions\": [\"Do you love our great product?\"] }"
 npm run dev -- --agent library --prompt "List all surveys"
 ```
 
@@ -49,7 +51,7 @@ The evaluation command is introduced in a later increment.
 - [x] Increment 3 - Question Coach as a standalone agent
 - [x] Increment 4 - Survey Designer with structured output and coach-as-tool
 - [x] Increment 5 - Library Agent via MCP Filesystem Server
-- [ ] Increment 6 - Review Agent and Triage Agent with handoffs
+- [x] Increment 6 - Review Agent and Triage Agent with handoffs
 - [ ] Increment 7 - LLM-as-a-judge scenario evaluation
 - [ ] Increment 8 - Optional Memory MCP server on Triage
 
@@ -141,3 +143,19 @@ npm run check
 ```
 
 Expected result: the Library Agent reports the current survey library contents, using MCP filesystem tool calls visible in the trace. In interactive mode, paste a survey JSON and ask the agent to save it using the `<slug>.survey.json` convention.
+
+### Increment 6 - Review Agent and Triage Agent with handoffs
+
+Added the Review Agent with structured review output, review report rendering, Triage handoffs to all specialists, and a chained Designer to Library handoff for design-and-save requests. Triage now connects the filesystem MCP server because it may hand off to Library at any point.
+
+Try it:
+
+```bash
+npm run dev -- --agent review --prompt "Review this survey: { \"title\": \"Customer Feedback\", \"questions\": [\"Do you love our great product?\"] }"
+npm run dev -- --prompt "Help me with a question about customer satisfaction"
+npm run dev -- --prompt "Create a survey on the topic of pizza and save it"
+npm run dev
+npm run check
+```
+
+Expected result: direct Review renders a score and findings table. Default Triage routes requests to the right specialist, updates the prompt label after handoff in the REPL, and traces show handoffs plus MCP calls when Library is involved.

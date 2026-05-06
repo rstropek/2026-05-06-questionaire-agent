@@ -2,6 +2,10 @@ import boxen from "boxen";
 import chalk from "chalk";
 import Table from "cli-table3";
 
+import {
+	ReviewReport,
+	type ReviewReport as ReviewReportData,
+} from "../schemas/review.js";
 import { Survey, type Survey as SurveyData } from "../schemas/survey.js";
 
 export function printAssistant(text: string, agentName: string): void {
@@ -72,6 +76,49 @@ export function renderSurvey(survey: SurveyData): void {
 	console.log(table.toString());
 }
 
+export function renderReview(report: ReviewReportData): void {
+	const color = report.wouldShipIt ? "green" : "yellow";
+
+	console.log(
+		boxen(
+			[
+				chalk.bold(`Score: ${report.overallScore}/10`),
+				`Would ship: ${report.wouldShipIt ? "yes" : "no"}`,
+				"",
+				report.summary,
+			].join("\n"),
+			{
+				borderColor: color,
+				padding: 1,
+				title: "Review",
+				titleAlignment: "left",
+			},
+		),
+	);
+
+	if (report.findings.length === 0) {
+		console.log(chalk.dim("No findings."));
+		return;
+	}
+
+	const table = new Table({
+		head: ["Severity", "Location", "Issue", "Suggestion"],
+		wordWrap: true,
+		colWidths: [12, 22, 44, 44],
+	});
+
+	for (const finding of report.findings) {
+		table.push([
+			finding.severity,
+			finding.location,
+			finding.issue,
+			finding.suggestion,
+		]);
+	}
+
+	console.log(table.toString());
+}
+
 export function renderTurnOutput(
 	reply: string,
 	finalOutput: unknown,
@@ -81,6 +128,13 @@ export function renderTurnOutput(
 
 	if (survey.success) {
 		renderSurvey(survey.data);
+		return;
+	}
+
+	const review = ReviewReport.safeParse(finalOutput);
+
+	if (review.success) {
+		renderReview(review.data);
 		return;
 	}
 

@@ -12,7 +12,7 @@ export async function runRepl<TOutput extends AgentOutputType>(
 	makeAgent: () => Agent<UnknownContext, TOutput>,
 ): Promise<void> {
 	const agent = makeAgent();
-	const state = createEmptyState(agent.name);
+	const state = createEmptyState<TOutput>(agent.name);
 	const rl = createInterface({
 		input: process.stdin,
 		output: process.stdout,
