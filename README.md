@@ -38,7 +38,7 @@ The evaluation command is introduced in a later increment.
 ## Increment Plan
 
 - [x] Increment 0 - Project skeleton
-- [ ] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
+- [x] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
 - [ ] Increment 2 - Survey and Question Zod schemas
 - [ ] Increment 3 - Question Coach as a standalone agent
 - [ ] Increment 4 - Survey Designer with structured output and coach-as-tool
@@ -62,3 +62,19 @@ npm run check
 ```
 
 Expected result: `npm run dev` prints the "Survey Builder Multi-Agent Demo" banner and exits cleanly. `npm run check` formats, type-checks, and lints the project.
+
+### Increment 1 - Config, core seam, REPL, and dummy Triage Agent
+
+Added typed environment configuration, the shared `processTurn` boundary, conversation state, trace URL printing, a readline-based REPL, non-interactive `--prompt` mode, and a dummy Triage agent that answers directly.
+
+Try it:
+
+```bash
+cp .env.example .env
+# Edit .env and set OPENAI_API_KEY.
+npm run dev
+npm run dev -- --prompt "Hello, what can you do?"
+npm run check
+```
+
+Expected result: the REPL starts with the Triage agent, `/help` lists commands, `/exit` quits cleanly, and the single-shot prompt prints one response plus a trace URL when tracing is enabled.
