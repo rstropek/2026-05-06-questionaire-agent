@@ -6,26 +6,35 @@ const banner = boxen(chalk.bold.cyan("Survey Builder Multi-Agent Demo"), {
 	padding: 1,
 });
 
-function parsePromptArgument(args: string[]): string | undefined {
-	const promptIndex = args.indexOf("--prompt");
+const KNOWN_AGENTS = ["triage", "coach"] as const;
 
-	if (promptIndex >= 0) {
-		const value = args[promptIndex + 1];
+type KnownAgentName = (typeof KNOWN_AGENTS)[number];
+
+type CliOptions = {
+	agentName: KnownAgentName;
+	prompt?: string;
+};
+
+function parseStringOption(args: string[], name: string): string | undefined {
+	const optionIndex = args.indexOf(name);
+
+	if (optionIndex >= 0) {
+		const value = args[optionIndex + 1];
 
 		if (!value) {
-			throw new Error("Missing value for --prompt.");
+			throw new Error(`Missing value for ${name}.`);
 		}
 
 		return value;
 	}
 
-	const inlinePrompt = args.find((arg) => arg.startsWith("--prompt="));
+	const inlineOption = args.find((arg) => arg.startsWith(`${name}=`));
 
-	if (inlinePrompt) {
-		const value = inlinePrompt.slice("--prompt=".length);
+	if (inlineOption) {
+		const value = inlineOption.slice(`${name}=`.length);
 
 		if (!value) {
-			throw new Error("Missing value for --prompt.");
+			throw new Error(`Missing value for ${name}.`);
 		}
 
 		return value;
@@ -34,40 +43,72 @@ function parsePromptArgument(args: string[]): string | undefined {
 	return undefined;
 }
 
-async function runOneShot(prompt: string): Promise<void> {
-	const [
-		{ createTriageAgent },
-		{ processTurn },
-		{ createEmptyState },
-		{ printTraceUrl },
-	] = await Promise.all([
-		import("./agents/triage.js"),
-		import("./core/processTurn.js"),
-		import("./core/state.js"),
-		import("./ui/render.js"),
-	]);
-	const agent = createTriageAgent();
+function parseKnownAgentName(value: string | undefined): KnownAgentName {
+	if (!value) {
+		return "triage";
+	}
+
+	if (KNOWN_AGENTS.includes(value as KnownAgentName)) {
+		return value as KnownAgentName;
+	}
+
+	throw new Error(
+		`Unknown agent "${value}". Known agents: ${KNOWN_AGENTS.join(", ")}.`,
+	);
+}
+
+function parseCliOptions(args: string[]): CliOptions {
+	const prompt = parseStringOption(args, "--prompt");
+	const agentName = parseKnownAgentName(parseStringOption(args, "--agent"));
+
+	return {
+		agentName,
+		...(prompt ? { prompt } : {}),
+	};
+}
+
+async function makeAgent(agentName: KnownAgentName) {
+	switch (agentName) {
+		case "triage": {
+			const { createTriageAgent } = await import("./agents/triage.js");
+			return createTriageAgent();
+		}
+		case "coach": {
+			const { createQuestionCoach } = await import("./agents/questionCoach.js");
+			return createQuestionCoach();
+		}
+	}
+}
+
+async function runOneShot(options: CliOptions): Promise<void> {
+	const [{ processTurn }, { createEmptyState }, { printTraceUrl }, agent] =
+		await Promise.all([
+			import("./core/processTurn.js"),
+			import("./core/state.js"),
+			import("./ui/render.js"),
+			makeAgent(options.agentName),
+		]);
 	const state = createEmptyState(agent.name);
-	const result = await processTurn(state, agent, prompt);
+	const result = await processTurn(state, agent, options.prompt ?? "");
 
 	console.log(result.reply);
 	printTraceUrl(result.traceUrl);
 }
 
 async function main(): Promise<void> {
-	const prompt = parsePromptArgument(process.argv.slice(2));
+	const options = parseCliOptions(process.argv.slice(2));
 
-	if (prompt) {
-		await runOneShot(prompt);
+	if (options.prompt) {
+		await runOneShot(options);
 		return;
 	}
 
 	console.log(banner);
-	const [{ createTriageAgent }, { runRepl }] = await Promise.all([
-		import("./agents/triage.js"),
+	const [{ runRepl }, agent] = await Promise.all([
 		import("./ui/repl.js"),
+		makeAgent(options.agentName),
 	]);
-	await runRepl(createTriageAgent);
+	await runRepl(() => agent);
 }
 
 try {

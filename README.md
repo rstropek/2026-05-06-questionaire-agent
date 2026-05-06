@@ -19,12 +19,14 @@ Interactive REPL:
 
 ```bash
 npm run dev
+npm run dev -- --agent coach
 ```
 
 Non-interactive single-shot prompt:
 
 ```bash
 npm run dev -- --prompt "Hello, what can you do?"
+npm run dev -- --agent coach --prompt "How should I phrase a question about employee satisfaction?"
 ```
 
 Scenario evaluation:
@@ -40,7 +42,7 @@ The evaluation command is introduced in a later increment.
 - [x] Increment 0 - Project skeleton
 - [x] Increment 1 - Config, core seam, REPL, and dummy Triage Agent
 - [x] Increment 2 - Survey and Question Zod schemas
-- [ ] Increment 3 - Question Coach as a standalone agent
+- [x] Increment 3 - Question Coach as a standalone agent
 - [ ] Increment 4 - Survey Designer with structured output and coach-as-tool
 - [ ] Increment 5 - Library Agent via MCP Filesystem Server
 - [ ] Increment 6 - Review Agent and Triage Agent with handoffs
@@ -92,3 +94,18 @@ npm run check
 ```
 
 Expected result: the one-off schema parse prints `Remote Work Satisfaction Survey`. The running app still behaves like Increment 1 because no agents use the schema yet.
+
+### Increment 3 - Question Coach as a standalone agent
+
+Added the Question Coach specialist with deterministic function tools for question analysis and question-type recommendation. Added `--agent triage|coach` so the REPL and single-shot mode can run either the default Triage agent or the Coach directly.
+
+Try it:
+
+```bash
+npm run dev -- --agent coach
+npm run dev -- --agent coach --prompt "How should I phrase a question about employee satisfaction?"
+npm run dev -- --agent unknown --prompt "test"
+npm run check
+```
+
+Expected result: the Coach gives concrete guidance about question wording, bias, and suitable question types. The unknown-agent command fails clearly and lists `triage, coach`.
